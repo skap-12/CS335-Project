@@ -1,0 +1,48 @@
+digraph G {
+  rankdir=TB;
+  node [style="filled", ];
+  2 [label="Decl x", fillcolor="#FFEFD5", shape=box, ];
+  3 [label="Decl y", fillcolor="#FFEFD5", shape=box, ];
+  4 [label="Decl z", fillcolor="#FFEFD5", shape=box, ];
+  5 [label="Decl w", fillcolor="#FFEFD5", shape=box, ];
+  6 [label="Decl __retres", fillcolor="#FFEFD5", shape=box, ];
+  7 [label="int x = 3;", fillcolor="#CCCCCC", shape=box, ];
+  8 [label="int y = 4;", fillcolor="#CCCCCC", shape=box, ];
+  9 [label="x += 2;", fillcolor="#CCCCCC", shape=box, ];
+  10 [label="x >= 5", fillcolor="#CCCCCC", shape=diamond, ];
+  11 [label="x = 4;", fillcolor="#CCCCCC", shape=box, ];
+  12 [label="y = x;", fillcolor="#CCCCCC", shape=box, ];
+  13 [label="int z = y + 3;", fillcolor="#CCCCCC", shape=box, ];
+  14 [label="int w = x + y;", fillcolor="#CCCCCC", shape=box, ];
+  15 [label="__retres = 0;", fillcolor="#CCCCCC", shape=box, ];
+  16 [label="return __retres;", fillcolor="#CCCCCC", shape=box, ];
+  17 [label="OutRet", fillcolor="#90EE90", shape=box, ];
+  
+  
+  edge [dir=back, ];
+  2 -> 7 [color="#000000", style="dotted", ];
+  3 -> 8 [color="#000000", style="dotted", ];
+  2 -> 9 [color="#0000FF", style="dotted", ];
+  7 -> 9 [color="#0000FF", ];
+  2 -> 10 [color="#0000FF", ];
+  9 -> 10 [color="#0000FF", ];
+  2 -> 11 [color="#000000", style="dotted", ];
+  2 -> 12 [color="#0000FF", ];
+  3 -> 12 [color="#000000", style="dotted", ];
+  9 -> 12 [color="#0000FF", ];
+  11 -> 12 [color="#0000FF", ];
+  3 -> 13 [color="#0000FF", ];
+  4 -> 13 [color="#000000", style="dotted", ];
+  12 -> 13 [color="#0000FF", ];
+  2 -> 14 [color="#0000FF", ];
+  3 -> 14 [color="#0000FF", ];
+  5 -> 14 [color="#000000", style="dotted", ];
+  9 -> 14 [color="#0000FF", ];
+  11 -> 14 [color="#0000FF", ];
+  12 -> 14 [color="#0000FF", ];
+  6 -> 15 [color="#000000", style="dotted", ];
+  6 -> 16 [color="#0000FF", ];
+  15 -> 16 [color="#0000FF", ];
+  16 -> 17 [color="#0000FF", ];
+  
+  }
