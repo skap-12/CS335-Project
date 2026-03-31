@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Chiron Visual Slicer</title>
+    <style>
+        body { background: #1e1e1e; color: #d4d4d4; font-family: monospace; display: flex; height: 100vh; margin: 0; }
+        #canvas-panel { flex: 1; background: #252526; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        #svg-container { width: 800px; height: 800px; background: #1e1e1e; transform: scale(0.8); cursor: pointer; }
+        .turtle-line { transition: 0.2s; }
+        .active-clickable:hover { stroke: #ffb86c; stroke-width: 6; }
+        #code-panel { flex: 1; padding: 40px; overflow-y: auto; }
+        .line { padding: 4px 10px; font-size: 14px; white-space: pre; border-left: 4px solid transparent; }
+        .lineno { color: #858585; margin-right: 15px; border-right: 1px solid #444; padding-right: 15px; }
+        .target-line { background: #004a00; color: #4af626; border-left-color: #4af626; }
+        .slice-line { background: #4a2810; color: #ffb86c; border-left-color: #ffb86c; }
+        .active-svg { stroke: #4af626 !important; stroke-width: 5; }
+        .unrelated { opacity: 0.3; }
+    </style>
+</head>
+<body>
+    <div id="canvas-panel">
+        <svg id="svg-container" viewBox="0 0 800 800"><line x1="400.0" y1="400.0" x2="450.0" y2="400.0" stroke="white" stroke-width="3" stroke-linecap="round" class="turtle-line active-clickable" id="svg-line-3" onclick="highlightSlice(3)" /></svg>
+    </div>
+    <div id="code-panel">
+        <div class="line" id="line-1"><span class="lineno">01</span>:x = 2</div><div class="line" id="line-2"><span class="lineno">02</span>if :x &gt; 0 [</div><div class="line" id="line-3"><span class="lineno">03</span>     forward 50</div><div class="line" id="line-4"><span class="lineno">04</span>]</div><div class="line" id="line-5"><span class="lineno">05</span>left 90</div>
+    </div>
+    <script>
+        const sliceData = {"1": [1], "3": [3], "5": [5]};
+        function highlightSlice(tgt) {
+            document.querySelectorAll('.line').forEach(e => e.className = 'line unrelated');
+            document.querySelectorAll('.turtle-line').forEach(e => e.classList.remove('active-svg'));
+            if (!sliceData[tgt]) return;
+            document.querySelectorAll('#svg-line-' + tgt).forEach(e => e.classList.add('active-svg'));
+            sliceData[tgt].forEach(ln => {
+                let el = document.getElementById('line-' + ln);
+                if(el) el.className = (ln === tgt) ? 'line target-line' : 'line slice-line';
+            });
+        }
+    </script>
+</body>
+</html>
