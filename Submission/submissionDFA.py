@@ -3,6 +3,7 @@ import networkx as nx
 from networkx.drawing.nx_pydot import to_pydot
 import copy
 import sys
+import math
 
 sys.path.insert(0, "../ChironCore/")
 import dataFlowAnalysis as DFA
@@ -224,6 +225,220 @@ def optimizeUsingDFA(irHandler):
             lbl = pdg.nodes[n_id].get('label', '')
             print(f"  Line {line_num}: {lbl}")
         print("----------------------------------\n")
+
+        # =========================================================
+        # 🌐 NEW FEATURE: GRAPHICAL CLICK-TO-SLICE DASHBOARD
+        # =========================================================
+        if "--html" in sys.argv:
+            import json
+            import time
+            import os
+            from interpreter import ConcreteInterpreter
+            print(">>> 🌐 EXECUTING DYNAMIC TRACE & SOURCE MAPPING...")
+            
+            # --- 1. READ THE ORIGINAL .TL SOURCE CODE ---
+            tl_file = None
+            for arg in sys.argv:
+                if arg.endswith('.tl'): 
+                    tl_file = arg
+                    break
+            
+            original_code = []
+            if tl_file and os.path.exists(tl_file):
+                with open(tl_file, 'r') as f:
+                    original_code = [line.rstrip() for line in f.readlines()]
+            else:
+                original_code = ["// ERROR: Could not find original .tl file."]
+
+            # --- 2. ROBUST FUZZY MATCHER (IR -> SOURCE) ---
+            node_to_source = {}
+            
+            def match_source_line(lbl):
+                if "[Branch]" in lbl or "__rep" in lbl: return None
+                # Extract core tokens (ignoring syntax like colons or commas)
+                tokens = set(re.findall(r'[a-zA-Z0-9_+-><=]+', lbl))
+                if not tokens: return None
+                
+                for idx, txt in enumerate(original_code):
+                    line_tokens = set(re.findall(r'[a-zA-Z0-9_+-><=]+', txt))
+                    if tokens.issubset(line_tokens):
+                        return idx + 1 # 1-based line number
+                return None
+
+            for n_id, attrs in pdg.nodes(data=True):
+                label = attrs.get('label', '')
+                matched_line = match_source_line(label)
+                if matched_line:
+                    node_to_source[n_id] = matched_line
+
+            # --- 3. MERGE SLICES FOR ORIGINAL LINE NUMBERS ---
+            slice_data = {}
+            for n_id in pdg.nodes():
+                src_line = node_to_source.get(n_id)
+                if not src_line: continue
+                
+                try:
+                    ancestors = nx.ancestors(pdg, n_id)
+                    ancestors.add(n_id)
+                    
+                    mapped_ancestors = set()
+                    for a in ancestors:
+                        if a in node_to_source:
+                            mapped_ancestors.add(node_to_source[a])
+                            
+                    if src_line not in slice_data:
+                        slice_data[src_line] = set()
+                    slice_data[src_line].update(mapped_ancestors)
+                except Exception: pass
+                
+            # Convert sets to lists for JSON
+            slice_data = {k: list(v) for k, v in slice_data.items()}
+
+            # --- 4. RUN INTERPRETER (SUPPRESSING THE UI) ---
+            svg_elements = []
+            # --- 4. RUN THE REAL INTERPRETER (HEADLESS MODE) ---
+            svg_elements = []
+            try:
+                input_dict = {}
+                if "-d" in sys.argv:
+                    idx = sys.argv.index("-d")
+                    input_dict = json.loads(sys.argv[idx+1])
+                    
+                inptr = ConcreteInterpreter(irHandler, None)
+                inptr.initProgramContext(input_dict)
+                inptr.pc = 0
+                end_time = time.time() + 15 
+                
+                # 🛑 NEW: Turn off animation to run instantly and invisibly
+                try:
+                    screen = inptr.trtl.getscreen()
+                    screen.tracer(0) 
+                    inptr.trtl.hideturtle()
+                except Exception: pass
+                
+                while time.time() <= end_time:
+                    current_pc = inptr.pc
+                    if current_pc >= len(irHandler.ir): break
+                        
+                    instr = irHandler.ir[current_pc]
+                    ast_node = instr[0] if isinstance(instr, tuple) and len(instr) > 0 else instr
+                    node_id = f"def_{id(ast_node)}"
+                    
+                    src_line = node_to_source.get(node_id, None)
+                    
+                    start_pos = inptr.trtl.pos()
+                    is_down = inptr.trtl.isdown()
+                    
+                    terminated = inptr.interpret()
+                    end_pos = inptr.trtl.pos()
+                    
+                    if is_down and (start_pos != end_pos):
+                        svg_x1 = 400 + start_pos[0]
+                        svg_y1 = 400 - start_pos[1]
+                        svg_x2 = 400 + end_pos[0]
+                        svg_y2 = 400 - end_pos[1]
+                        
+                        stroke_id = f'id="svg-line-{src_line}" onclick="highlightSlice({src_line})"' if src_line else ''
+                        css_class = 'turtle-line active-clickable' if src_line else 'turtle-line'
+                        
+                        svg_elements.append(f'<line x1="{svg_x1}" y1="{svg_y1}" x2="{svg_x2}" y2="{svg_y2}" '
+                                            f'stroke="white" stroke-width="3" stroke-linecap="round" '
+                                            f'class="{css_class}" {stroke_id} />')
+                                            
+                    if terminated: break
+                    
+                # 🟢 NEW: Gracefully restore the canvas without crashing Tkinter
+                try:
+                    inptr.trtl.clear()         # Erase the invisible ink
+                    inptr.trtl.penup()
+                    inptr.trtl.home()          # Teleport back to center
+                    inptr.trtl.setheading(90)  # Face upward (Chiron standard)
+                    inptr.trtl.pendown()
+                    inptr.trtl.showturtle()
+                    
+                    screen = inptr.trtl.getscreen()
+                    screen.tracer(1)           # Turn animation back on
+                except Exception: pass
+                
+            except Exception as e:
+                print(f"⚠️ Dynamic Trace Failed: {e}")
+
+            # --- 5. BUILD THE HTML ---
+            html_content = f"""
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Chiron Visual Slicer</title>
+                <style>
+                    body {{ background-color: #1e1e1e; color: #d4d4d4; font-family: 'Consolas', monospace; margin: 0; display: flex; height: 100vh; overflow: hidden; }}
+                    #canvas-panel {{ flex: 1; background: #252526; display: flex; flex-direction: column; align-items: center; justify-content: center; border-right: 2px solid #333; }}
+                    #svg-container {{ width: 800px; height: 800px; background: #1e1e1e; border-radius: 8px; box-shadow: inset 0 0 20px rgba(0,0,0,0.8); cursor: crosshair; transform: scale(0.8); }}
+                    .turtle-line {{ transition: all 0.2s ease; cursor: pointer; }}
+                    .active-clickable:hover {{ stroke: #ffb86c; stroke-width: 6; }}
+                    #code-panel {{ flex: 1; padding: 40px; overflow-y: auto; }}
+                    h2 {{ color: #569cd6; margin-top: 0; }}
+                    p {{ color: #858585; }}
+                    .line {{ padding: 4px 10px; border-radius: 4px; transition: all 0.2s ease; border-left: 4px solid transparent; white-space: pre; font-size: 14px; }}
+                    .lineno {{ color: #858585; padding-right: 15px; user-select: none; border-right: 1px solid #444; margin-right: 15px; }}
+                    
+                    /* Active Highlight Colors */
+                    .target-line {{ background: #004a00 !important; color: #4af626; font-weight: bold; border-left: 4px solid #4af626; }}
+                    .slice-line {{ background: #4a2810 !important; color: #ffb86c; border-left: 4px solid #ffb86c; }}
+                    .active-svg {{ stroke: #4af626 !important; stroke-width: 5; z-index: 10; }}
+                    .unrelated {{ opacity: 0.3; }}
+                </style>
+            </head>
+            <body>
+                <div id="canvas-panel">
+                    <h3 style="color: #569cd6; margin-bottom: 20px;">Dynamic Execution Output</h3>
+                    <p style="margin-bottom: 30px;">Click the exact stroke to slice the code!</p>
+                    <svg id="svg-container" viewBox="0 0 800 800">
+                        {''.join(svg_elements)}
+                    </svg>
+                </div>
+                <div id="code-panel">
+                    <h2>🔪 Original Source Code</h2>
+                    <div id="code-container">
+            """
+
+            for i, line_text in enumerate(original_code):
+                line_num = i + 1
+                clean_text = line_text.replace("<", "&lt;").replace(">", "&gt;")
+                html_content += f'<div class="line" id="line-{line_num}"><span class="lineno">{str(line_num).zfill(2)}</span>{clean_text}</div>\n'
+
+            html_content += f"""
+                    </div>
+                </div>
+                <script>
+                    const sliceData = {json.dumps(slice_data)};
+                    
+                    function highlightSlice(targetLine) {{
+                        document.querySelectorAll('.line').forEach(el => el.className = 'line unrelated');
+                        document.querySelectorAll('.turtle-line').forEach(el => el.classList.remove('active-svg'));
+
+                        const slice = sliceData[targetLine];
+                        if (!slice) return;
+
+                        document.querySelectorAll('#svg-line-' + targetLine).forEach(el => el.classList.add('active-svg'));
+
+                        slice.forEach(lineNum => {{
+                            const el = document.getElementById('line-' + lineNum);
+                            if (el) {{
+                                if (lineNum === targetLine) el.className = 'line target-line';
+                                else el.className = 'line slice-line';
+                            }}
+                        }});
+                    }}
+                </script>
+            </body>
+            </html>
+            """
+            
+            with open("interactive_slicer.html", "w") as f:
+                f.write(html_content)
+            print(">>> ✅ SAVED TO: interactive_slicer.html")
+            print("========================================\n")
+            return irHandler.ir
 
         slicing_criterion = None
         target_name = ""

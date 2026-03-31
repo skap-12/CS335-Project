@@ -1,6 +1,9 @@
 pendown
 
 repeat 3 [
+	:x = :x + 2
+	:y = :z + :x
+	:p = :y - :p
 
 	if (:x > :y) [
 		penup
@@ -29,10 +32,10 @@ repeat 3 [
 			left 60
 		]
 	]
-
 	:x = :x + 10
 	:y = :y + 10
-	:z = :z + 10
+	:z = :z + 10	
 ]
+
 
 penup

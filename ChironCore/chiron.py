@@ -98,6 +98,7 @@ if __name__ == "__main__":
     cmdparser.add_argument('--slice-var', type=str, default=None, help="Target variable for the Ottenstein Static Slicer (e.g., :z)")
     cmdparser.add_argument('--slice-line', type=int, default=None, help="Target line number for the Ottenstein Static Slicer")
     cmdparser.add_argument('--forward-slice-var', type=str, default=None, help="Target variable for Forward Slicing/Taint Analysis (e.g., :x)")
+    cmdparser.add_argument('--html', action='store_true', help="Generate interactive HTML slicer")
     cmdparser.add_argument('--forward-slice-line', type=int, default=None, help="Target line number for Forward Slicing")
     cmdparser.add_argument("progfl")
 
