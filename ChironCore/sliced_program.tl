@@ -1,1 +1,2 @@
-:x = 2
+:triturn = 120
+    left :triturn
